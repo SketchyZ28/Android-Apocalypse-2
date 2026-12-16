@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CYBER JUSTICE</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    body {
+      background: #05030d;
+      color: #fff;
+      font-family: 'Courier New', Courier, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #gameWrap {
+      position: relative;
+      width: 98vw;
+      height: 96vh;
+      border: 3px solid #00e5ff;
+      box-shadow: 0 0 36px rgba(0, 229, 255, 0.4), inset 0 0 22px rgba(255, 64, 129, 0.25);
+      background: #090612;
+    }
+    #gameCanvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+    #hangarOverlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 3, 13, 0.45);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      z-index: 10;
+    }
+
+    .title80s {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: #ffd740;
+      text-shadow: 0 0 12px #ff4081, 3px 3px 0px #ff4081;
+    }
+    .subtitle { color: #00e5ff; font-size: 11px; letter-spacing: 3px; margin-top: 2px; }
+    .squadGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; width: 100%; }
+ .pCard {
+   background: rgba(13, 11, 26, 0.38);
+   border: 2px solid #00e5ff;
+   padding: 8px;
+   display: flex;
+   flex-direction: column;
+   gap: 4px;
+   box-shadow: 0 0 12px rgba(0, 229, 255, 0.2);
+ }
+
+    .nameInput {
+      background: #090612;
+      border: 1px solid #ffd740;
+      color: #ffd740;
+      font-family: inherit;
+      font-weight: bold;
+      font-size: 12px;
+      width: 92px;
+      padding: 2px 5px;
+      text-transform: uppercase;
+      user-select: text;
+    }
+    .pHeader { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #3a2e5c; padding-bottom: 4px; font-weight: bold; font-size: 12px; }
+       .previewSpacer { height: 105px; border: 1px dashed rgba(255, 255, 255, 0.25); background: transparent; position: relative; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 3px; font-size: 10px; color: rgba(255, 255, 255, 0.65); }
+    .partRow { display: flex; justify-content: space-between; align-items: center; background: #160d2b; padding: 4px 6px; border: 1px solid #3a2e5c; font-size: 10px; }
+    .partRow span { color: #ffd740; font-weight: bold; }
+    button.cyberBtn { background: #190a36; color: #00e5ff; border: 1px solid #00e5ff; padding: 2px 6px; font-family: inherit; font-size: 10px; font-weight: bold; cursor: pointer; }
+    button.cyberBtn:hover { background: #00e5ff; color: #05030d; }
+    #deployBtn {
+      background: linear-gradient(90deg, #ff4081, #7c4dff);
+      color: #fff;
+      border: 2px solid #ffd740;
+      padding: 9px 32px;
+      font-size: 17px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 0 18px rgba(255, 64, 129, 0.65);
+    }
+    #deployBtn:hover { transform: scale(1.04); box-shadow: 0 0 28px #ffd740; }
+    .controlsHint { font-size: 10px; color: #b39ddb; text-align: center; }
+  </style>
+</head><body>
+  <div id="gameWrap">
+    <canvas id="gameCanvas" width="960" height="520"></canvas>
+
+    <div id="hangarOverlay">
+      <div style="text-align:center;">
+        <div class="title80s">CYBER JUSTICE</div>
+        <div class="subtitle">4-PLAYER ARCADE MECH BRAWLER</div>
+      </div>
+
+      <div class="squadGrid" id="squadGrid"></div>
+
+      <div id="leaderboardBox" style="background:rgba(13,11,26,0.9); border:1.5px solid #ffd740; padding:5px 16px; font-size:11px; color:#ffd740; letter-spacing:1px; text-align:center;">
+        TOP SCORES: NO RECORDS YET — DEPLOY TO SET ONE!
+      </div>
+
+      <div style="display:flex; gap:14px; align-items:center;">
+        <button id="deployBtn">DEPLOY SQUAD</button>
+        <button id="practiceBtn" class="cyberBtn" style="padding:10px 16px; font-size:13px; border-color:#00e676; color:#00e676;">PRACTICE</button>
+        <button id="fullscreenBtn" class="cyberBtn" style="padding:10px 14px; font-size:12px; border-color:#00e5ff; color:#00e5ff;">FULLSCREEN</button>
+        <button id="muteBtn" class="cyberBtn" style="padding:10px 14px; font-size:12px;">AUDIO: ON</button>
+      </div>
+
+      <div class="controlsHint">
+        XBOX: Move=Stick | Arm Atk=X | Kick=A | Grab/Slam/Revive=B | Jump/Throw=Y | Crouch=LB/LT/L3 | Dash=RB/RT | Overdrive=R3<br/>
+        KEYS: P1 (WASD + J=Atk, U=Kick, K=Grab, Space=Jump/Throw, C=Crouch, Shift=Dash) &nbsp;|&nbsp; P2 (Arrows + N/./M, Enter=Jump, Ctrl=Dash)
+      </div>
+    </div>
+  </div>
+  <script>
+    function toggleFull() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
+    document.getElementById('fullscreenBtn').addEventListener('click', toggleFull);
+    window.addEventListener('keydown', (e) => {
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      if (e.key.toLowerCase() === 'f') toggleFull();
+    });
+  </script>
+  <script>window.Game = {};</script>
+  <script src="music.js"></script>
+  <script src="sound.js"></script>
+  <script src="parts-and-input.js"></script>
+  <script src="game.js"></script>
+  <script src="scenery.js"></script>
+  <script src="props.js"></script>
+  <script src="items.js"></script>
+</body>
+</html>
