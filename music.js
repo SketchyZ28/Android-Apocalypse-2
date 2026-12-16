@@ -53,8 +53,27 @@ window.Game.Music = (function () {
       bpm: 128, chords: [[52, 'm'], [48, 'M'], [50, 'M'], [47, 'M']],
       lead: [0, 0, -1, 2, -1, 0, 3, -1, 0, 0, -1, 2, -1, 4, 3, -1],
       arp: [0, 0, 2, 0, 3, 0, 2, 1], drums: 'heavy', leadWave: 'square', cutoff: 900
+    },
+    { // TITLE THEME - heroic, G major
+      bpm: 100, chords: [[55, 'M'], [52, 'm'], [48, 'M'], [50, 'M']],
+      lead: [2, -1, -1, 3, 4, -1, 3, -1, 2, -1, 1, -1, 0, -1, -1, -1],
+      arp: [0, 2, 1, 3, 2, 4, 3, 2], drums: 'drive', leadWave: 'sawtooth', cutoff: 2000
+    },
+    { // JETPACK FLIGHT - soaring, A major
+      bpm: 132, chords: [[57, 'M'], [52, 'M'], [54, 'm'], [50, 'M']],
+      lead: [0, 2, 4, -1, 3, -1, 2, -1, 4, -1, 3, 2, 3, -1, -1, -1],
+      arp: [0, 1, 2, 4, 2, 1, 3, 4], drums: 'drive', leadWave: 'triangle', cutoff: 2400
     }
   ];
+  const NAMES = ['NEON NIGHTS', 'RUST & EMBERS', 'ORBIT OF STEEL', 'MIDNIGHT HIGHWAY', 'GAME OVER FOREVER', 'AURORA DRIFT', 'ASSEMBLY LINE', 'CYBER JUSTICE (TITLE)', 'SKY RUN'];
+
+  // ---- mood engine: tempo + layers follow the action ----
+  let mood = 'normal', moodCheck = 0, tempoMult = 1;
+  const MOOD_TEMPO = { calm: 0.93, normal: 1, boss: 1.08, overdrive: 1.16 };
+  function readMood() {
+    if (window.Game.mode === 'hangar' || window.Game.mode === 'practice') return 'calm';
+    try { return (window.Game.getMusicIntensity && window.Game.getMusicIntensity()) || 'normal'; } catch (e) { return 'normal'; }
+  }
 
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
   const chordTones = (root, q) => [root, root + (q === 'm' ? 3 : 4), root + 7, root + 12, root + (q === 'm' ? 15 : 16)];
@@ -137,7 +156,10 @@ window.Game.Music = (function () {
     const pos = s % 16;
     const [root, q] = tr.chords[bar % tr.chords.length];
     const tones = chordTones(root, q);
-    const section = Math.floor(bar / 8) % 4; // 0 intro, 1 groove, 2 lead, 3 lead + full
+    let section = Math.floor(bar / 8) % 4; // 0 intro, 1 groove, 2 lead, 3 lead + full
+    if (mood === 'overdrive') section = 3;                   // everything playing
+    else if (mood === 'boss' && section < 2) section = 2;    // lead melody kicks in
+    else if (mood === 'calm' && section > 1) section = 1;    // stripped back
 
     // Pads: lush detuned chord at the start of each bar
     if (pos === 0) {
@@ -176,7 +198,9 @@ window.Game.Music = (function () {
 
     // Drums
     if (bar < 2 && section === 0 && Math.floor(s / 16) < 2) return; // gentle intro
-    const d = tr.drums;
+    const d = mood === 'boss' || mood === 'overdrive' ? (tr.drums === 'chill' ? 'drive' : 'heavy') : tr.drums;
+    if (mood === 'calm' && !(pos % 8 === 0 || pos === 12)) { if (pos % 4 === 2) hat(t, false); return; }  // calm: just a soft pulse
+    if (mood === 'overdrive' && pos % 2 === 1) hat(t, false);                                            // overdrive: driving 16th hats
     if (d === 'drive') {
       if (pos % 4 === 0) kick(t);
       if (pos === 4 || pos === 12) snare(t);
@@ -218,8 +242,10 @@ window.Game.Music = (function () {
         if (gongSteps === 0) step = 0; // synthwave comes back in from the top
         continue;
       }
+      if (++moodCheck % 16 === 0) mood = readMood();
+      tempoMult += ((MOOD_TEMPO[mood] || 1) - tempoMult) * 0.06;   // glide to the new tempo
       playStep(step, nextTime);
-      nextTime += 60 / TRACKS[track].bpm / 4;
+      nextTime += 60 / (TRACKS[track].bpm * tempoMult) / 4;
       step++;
     }
   }
@@ -230,6 +256,8 @@ window.Game.Music = (function () {
     const want = Math.max(0, Math.min(TRACKS.length - 1, trackIdx ?? track));
     if (playing && want === track) return;
     track = want; step = 0;
+    if (typeof addPopup === 'function' && window.Game.mode !== 'hangar') addPopup((typeof cameraX === 'number' ? cameraX : 0) + 480, 128, `♪ NOW PLAYING: ${NAMES[track] || ''}`, '#b388ff');
+    window.Game.nowPlaying = NAMES[track] || '';
     delaySend._delay.delayTime.value = (60 / TRACKS[track].bpm) * 0.75; // dotted eighth
     nextTime = ctx.currentTime + 0.08;
     playing = true;
@@ -250,6 +278,6 @@ window.Game.Music = (function () {
   return {
     start, stop, gongStinger,
     setMuted(m) { muted = m; if (m) stop(); else start(track); },
-    get track() { return track; }
+    get track() { return track; }, get mood() { return mood; }, NAMES
   };
 })();

@@ -51,12 +51,13 @@ window.Game.Sound = (function () {
 
   // Title-screen music kicks in on the first click (browsers block audio until then)
   document.addEventListener('pointerdown', () => {
-    if (!musicOn && !muted && Music()) { musicOn = true; Music().start(0); }
+    if (!musicOn && !muted && Music()) { musicOn = true; Music().start(7); }
   }, { once: true });
 
   return {
     startMusic(trackIdx) { if (!muted && Music()) { musicOn = true; Music().start(trackIdx ?? stageTrack()); } },
-    stopMusic() { if (Music()) Music().start(0); }, // back to the title track in the hangar
+    stopMusic() { if (Music()) Music().start(7); }, // back to the title theme in the hangar
+    saw(hit) { if (hit) { playTone(1400, 900, 0.07, 'sawtooth', 0.05); playTone(220, 180, 0.07, 'square', 0.04); } else playTone(520, 500, 0.06, 'sawtooth', 0.025); },
     jet() { playTone(120, 70, 0.07, 'sawtooth', 0.035); },
     melee() { playTone(210, 75, 0.09, 'sawtooth', 0.15); },
     sweep() { playTone(320, 95, 0.14, 'triangle', 0.18); },

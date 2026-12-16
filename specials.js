@@ -62,6 +62,7 @@ window.Game.Specials = (function () {
     const sp = pick(f);
     f.specialCharge = 0;
     f.usingSpecial = { id: sp.id, t: 0, color: sp.color };
+    f.specialsUsed = (f.specialsUsed || 0) + 1;
     f.invulnTimer = Math.max(f.invulnTimer || 0, 20);
     window.Game.Sound.overdrive();
     shakeTimer = Math.max(shakeTimer, 8);
@@ -377,3 +378,6 @@ window.Game.Specials = (function () {
 
   return { trigger, update, draw, describe, foesOf, COMBOS, ARM_DEFAULTS, clear: () => { fx.length = 0; } };
 })();
+
+// hangar cards were built before this file loaded: rebuild them so they show each robot's special
+if (typeof renderHangarCards === 'function') renderHangarCards();

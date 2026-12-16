@@ -348,7 +348,9 @@ function drawLimb(x, y, upperAngle, bendAngle, wristAngle, upperLen, lowerLen, w
     if (armId === 'saw') {
       // industrial grinder: motor housing + toothed steel disc
       metalPoly([[-5, 0], [5, 0], [5, 8], [-5, 8]], M);
-      ctx.save(); ctx.translate(0, 9); ctx.rotate((time || 0) * 0.035);
+      const sawing = !!window.__sawOn;
+      ctx.save(); ctx.translate(0, 9); ctx.rotate((time || 0) * (sawing ? 0.16 : 0.035));
+      if (sawing && !M.flat) { ctx.fillStyle = 'rgba(255,215,64,0.25)'; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill(); }
       ctx.fillStyle = M.flat || '#b0bec5'; ctx.beginPath();
       for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, r = k % 2 ? 8 : 11; ctx[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); }
       ctx.closePath(); ctx.fill(); ctx.strokeStyle = OUTLINE; ctx.lineWidth = 1; ctx.stroke();
@@ -453,6 +455,7 @@ function drawCyborg(c, time, scale = 1, isPreview = false) {
   };
   const M = isFlashing ? { light: '#fff', base: '#fff', dark: '#fff', flat: '#ffffff' } : (PALETTES[c.torsoId] || PALETTES.synth);
   window.__metal = M;
+  window.__sawOn = (c.sawT || 0) > 0;
 
   // ---- wear & repair state: detail where the mechanics matter ----
   const wear = window.Game.mode === 'battle' ? Math.min(1, (c.pct || 0) / 150) : (c.maxHp ? 1 - Math.max(0, c.hp) / c.maxHp : 0);

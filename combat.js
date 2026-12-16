@@ -48,6 +48,14 @@ function triggerAttack(attacker, forceKick = false) {
     return;
   }
 
+  // HYPER SAW: pressing attack fires up the saw (held = keeps cutting, see saw.js)
+  if (attacker.armId === 'saw' && !forceKick && !attacker.crouching && (attacker.z || 0) < 6 && !((attacker.dashTimer || 0) > 0)) {
+    const human = attacker.isSquad && !attacker.isCpu;
+    attacker.sawT = Math.max(attacker.sawT || 0, human ? 12 : 36);
+    attacker.attackCooldown = 8;
+    return;
+  }
+
   const armInfo = window.Game.Catalog.arms.find(a => a.id === attacker.armId) || { dmg: 14, range: 78, type: 'melee' };
   const isRanged = !forceKick && (armInfo.type === 'laser' || armInfo.type === 'star' || armInfo.type === 'balloon' || armInfo.type === 'flame');
   const inAir = (attacker.z || 0) > 6;
@@ -153,15 +161,6 @@ function triggerAttack(attacker, forceKick = false) {
       const knockDir = doBikeKick ? Math.sign(dx || -attacker.facing) : attacker.facing;
       damageFighter(t, dmg, knockDir * (step === 3 || isDashing || doBikeKick ? 28 : 13), attacker.neonColor, attacker);
 
-      // Hyper Saw builds Sever Meter on weakened/stunned targets or crawlers (3-4 hits slices off arm or legs!)
-      if (attacker.armId === 'saw' && !doKick && !doSweep && !doBikeKick && t.hp > 0 && !t.isBoss) {
-        const isVulnerable = t.hp <= t.maxHp * 0.6 || t.stunned > 0 || t.legId === 'ripped';
-        t.sawSeverCount = (t.sawSeverCount || 0) + (isVulnerable ? 1 : 0.4);
-        if (t.sawSeverCount >= 3.5) {
-          t.sawSeverCount = 0;
-          popLimbOff(t, knockDir, false);
-        }
-      }
     }
   });
 }
@@ -244,7 +243,7 @@ function damageFighter(target, dmg, knockX, sparkColor, attacker = null) {
     } else {
       const pts = (target.isBoss ? 1000 : 100) * wave;
       teamScore += pts;
-      if (attacker && attacker.isSquad) attacker.points = (attacker.points || 0) + pts;
+      if (attacker && attacker.isSquad) { attacker.points = (attacker.points || 0) + pts; attacker.kills = (attacker.kills || 0) + 1; }
       maybeSpawnPowerup(target.x, target.y);
     }
   }

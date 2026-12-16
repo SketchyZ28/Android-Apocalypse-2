@@ -146,7 +146,7 @@
   // Same API the rest of the game already uses - but now it never "uses up" a press
   window.Game.readSlotInput = function (slotIndex) {
     const s = frameState[slotIndex] || blank();
-    return { mx: s.mx, my: s.my, attack: s.attack, kick: s.kick, grab: s.grab, jump: s.jump, jumpHeld: s.jumpHeld, crouch: s.crouch, special: s.special, somersault: s.somersault, dash: s.dash, overdrive: s.overdrive, pause: s.pause };
+    return { mx: s.mx, my: s.my, attack: s.attack, attackHeld: !!(s.held && s.held.attack), kick: s.kick, grab: s.grab, jump: s.jump, jumpHeld: s.jumpHeld, crouch: s.crouch, special: s.special, somersault: s.somersault, dash: s.dash, overdrive: s.overdrive, pause: s.pause };
   };
   // keep the old global map pointing at P1's pad bindings for anything that still reads it
   window.Game.PadMap = cfg[0].pad;

@@ -58,6 +58,16 @@ function addSparks(x, y, color = '#ffd740', count = 14) {
 }
 
 window.Game.getMusicIntensity = function () {
+  if (window.Game.mode === 'battle' && window.Game.Battle) {
+    const st = window.Game.Battle.state;
+    if (!st.active || st.countdown > 0 || st.over) return 'calm';
+    const alive = squad.filter(f => !f.out);
+    const close = (st.cfg.rule === 'time' && st.timer < 30 * 60) || (st.cfg.rule === 'stock' && alive.some(f => f.stocks === 1));
+    if (close || squad.some(f => f.usingSpecial)) return 'overdrive';
+    if (alive.some(f => (f.pct || 0) > 100)) return 'boss';
+    return 'normal';
+  }
+  if (window.Game.Flight && window.Game.Flight.active) return enemies.some(e => e.isDrone && e.hp > 0) ? 'boss' : 'normal';
   if (squad.some(p => p.warpTimer > 0) || overdriveCharge >= 100) return 'overdrive';
   if (enemies.some(e => e.isBoss && e.hp > 0) || squad.some(p => p.hp > 0 && p.hp < p.maxHp * 0.35)) return 'boss';
   if (enemies.length === 0) return 'calm';
@@ -340,7 +350,7 @@ function updateSquad() {
     const onIce = window.Game.currentStageIdx && window.Game.currentStageIdx() === 5;
     const legSpeed = isLegless ? 0.52 : ({ zoomies: 1.24, rollerSkates: 1.34, iceSkates: onIce ? 1.42 : 1.12 }[p.legId] || 1.0);
     const dashMult = p.dashTimer > 0 ? 2.75 : (p.somersaultTimer > 0 ? 1.85 : 1);
-    const baseSpeed = 4.2 * torso.speedMult * legSpeed * (p.warpTimer > 0 ? 1.45 : 1) * dashMult;
+    const baseSpeed = 4.2 * torso.speedMult * legSpeed * (p.warpTimer > 0 ? 1.45 : 1) * dashMult * (p.sawT > 0 ? 0.55 : 1);
 
     if (p.isCpu && window.Game.mode === 'battle' && window.Game.Battle) {
       window.Game.Battle.cpuThink(p, baseSpeed);
@@ -834,6 +844,7 @@ function drawHud(time) {
 
   if (squad.every(p => p.hp <= 0 && !p.downed)) {
     recordRunToLeaderboard();
+    if (window.Game.Records && window.Game.Records.gameOverEntry(time)) return;
     ctx.fillStyle = 'rgba(5, 3, 13, 0.90)'; ctx.fillRect(180, 118, 600, 320);
     ctx.strokeStyle = '#ffd740'; ctx.lineWidth = 2; ctx.strokeRect(180, 118, 600, 320);
     ctx.textAlign = 'center'; ctx.fillStyle = '#ff4081'; ctx.font = 'bold 26px monospace';
@@ -943,17 +954,7 @@ function gameLoop(time) {
   drawArenaBg(time);
 
   if (window.Game.mode === 'hangar') {
-    const cat = window.Game.Catalog;
-    window.Game.SquadSlots.forEach((s, i) => {
-      if (cat.modes[s.modeIdx] === 'OFF') return;
-      const col = cat.colors[s.colorIdx];
-      drawCyborg({
-        x: 132 + i * 232, y: 178, z: 0, facing: 1,
-        headId: cat.heads[s.headIdx].id, armId: cat.arms[s.armIdx].id,
-        torsoId: cat.torsos[s.torsoIdx].id, legId: cat.legs[s.legIdx].id,
-        neonColor: col.hex, accentColor: col.accent, hp: 100, maxHp: 100
-      }, time, 0.78, true);
-    });
+    if (window.Game.drawHangarPreviews) window.Game.drawHangarPreviews(time);
   } else {
     for (let s = 0; s < 4; s++) {
       if (window.Game.settingsOpen) break;
@@ -971,6 +972,7 @@ function gameLoop(time) {
       if (window.Game.Skates) window.Game.Skates.after();
       if (Levels) Levels.update(time);
       if (window.Game.Specials) window.Game.Specials.update();
+      if (window.Game.Saw) window.Game.Saw.update();
       if (window.Game.mode === 'battle' && window.Game.Battle) window.Game.Battle.update(time);
       if (window.Game.Flight) window.Game.Flight.update();
       updateIncomingMissiles(time);

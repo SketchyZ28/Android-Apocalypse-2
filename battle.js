@@ -291,14 +291,17 @@ window.Game.Battle = (function () {
       const top = teams[0];
       const tie = teams.length > 1 && (st.cfg.rule === 'stock' ? tally[teams[1]].alive === tally[top].alive && tally[teams[1]].score === tally[top].score : tally[teams[1]].score === tally[top].score);
       winnerText = tie ? 'DRAW!' : `${TEAM_COLORS[top].name} TEAM WINS!`;
+      st.winners = tie ? [] : fs.filter(f => f.team === top);
       st.winColor = tie ? '#ffffff' : TEAM_COLORS[top].hex;
     } else {
       const top = rows[0];
       const tie = rows[1] && st.cfg.rule === 'time' && score(rows[1]) === score(top) && rows[1].kos === top.kos;
       winnerText = tie ? 'SUDDEN DRAW!' : `${top.label} WINS!`;
+      st.winners = tie ? [] : [top];
       st.winColor = tie ? '#ffffff' : top.neonColor;
     }
     st.results = { rows, winnerText };
+    if (window.Game.Records) window.Game.Records.recordBattle(st);
   }
 
   // ---------- CPU brains ----------

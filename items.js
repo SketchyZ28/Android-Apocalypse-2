@@ -170,7 +170,7 @@ window.Game.Items = (function () {
     halo.addColorStop(0, `rgba(${glow},0.4)`); halo.addColorStop(1, `rgba(${glow},0)`);
     ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, py, 32, 0, Math.PI * 2); ctx.fill();
     ctx.save(); ctx.translate(sx, py);
-    window.__metal = { light: '#c3ccd8', base: '#6f7a8a', dark: '#262b35' }; window.__clampBolts = 0;
+    window.__metal = { light: '#c3ccd8', base: '#6f7a8a', dark: '#262b35' }; window.__clampBolts = 0; window.__sawOn = false;
     try {
       if (isLeg) {
         ctx.rotate(-Math.PI / 2);

@@ -128,6 +128,7 @@ window.Game.Flight = (function () {
       if (Math.random() < 0.35) fl.pickups.push({ id: ['goldenApple', 'energyCell', 'sodaCan', 'warpStar'][Math.floor(Math.random() * 4)], x: x + 120, y: 280 + Math.random() * 190, z: 90 + Math.random() * 120, bob: 0 });
     }
     window.Game.Sound.overdrive();
+    if (window.Game.Sound) window.Game.Sound.startMusic(8);
     const next = window.Game.STAGE_NAMES[(nextWave - 1) % window.Game.STAGE_NAMES.length];
     addPopup(cameraX + canvas.width / 2, 170, `JETPACK FLIGHT TO ${next}!`, '#ff9100');
     addPopup(cameraX + canvas.width / 2, 200, 'HOLD JUMP TO FLY — DON\'T SINK INTO THE CLOUDS!', '#ffd740');

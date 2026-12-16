@@ -74,27 +74,86 @@ function renderHangarCards() {
   window.Game.SquadSlots.forEach((s, idx) => {
     const col = cat.colors[s.colorIdx];
     const modeName = cat.modes[s.modeIdx];
-    const padTag = pads[idx] ? 'PAD OK' : (idx === 0 ? 'WASD / PAD 1' : (idx === 1 ? 'ARROWS / PAD 2' : 'AI / PAD'));
+    const padTag = pads[idx] ? 'CONTROLLER ' + (idx + 1) : (idx === 0 ? 'KEYS: WASD' : (idx === 1 ? 'KEYS: ARROWS' : (modeName === 'CPU' ? 'CPU PILOT' : 'NEEDS A PAD')));
+    const parts = { headId: cat.heads[s.headIdx].id, armId: cat.arms[s.armIdx].id, torsoId: cat.torsos[s.torsoIdx].id, legId: cat.legs[s.legIdx].id };
+    const special = window.Game.Specials ? window.Game.Specials.describe(parts).name : '';
+    const modeCol = modeName === 'HUMAN' ? '#00e676' : (modeName === 'CPU' ? '#ff9100' : '#777');
+    const row = (label, prop, value, color) => `
+      <div class="partRow">
+        <button class="cyberBtn arrowBtn" data-slot="${idx}" data-prop="${prop}" data-dir="-1" aria-label="Previous ${label}">&lsaquo;</button>
+        <div class="partText"><small>${label}</small><span style="${color ? 'color:' + color : ''}">${value}</span></div>
+        <button class="cyberBtn arrowBtn" data-slot="${idx}" data-prop="${prop}" data-dir="1" aria-label="Next ${label}">&rsaquo;</button>
+      </div>`;
 
     const card = document.createElement('div');
-    card.className = 'pCard';
-    card.style.borderColor = modeName === 'OFF' ? '#444' : col.hex;
-    card.style.opacity = modeName === 'OFF' ? '0.45' : '1';
+    card.className = 'pCard' + (modeName === 'OFF' ? ' off' : '');
+    card.style.setProperty('--team', modeName === 'OFF' ? '#555' : col.hex);
     card.innerHTML = `
       <div class="pHeader">
         <input class="nameInput" data-slot="${idx}" value="${s.label}" maxlength="10" style="color:${col.hex}" />
-        <button class="cyberBtn" data-slot="${idx}" data-prop="mode">${modeName}</button>
+        <button class="cyberBtn modeChip" data-slot="${idx}" data-prop="mode" data-dir="1" style="border-color:${modeCol}; color:${modeCol}">${modeName}</button>
       </div>
-      <div class="previewSpacer">${padTag}</div>
-      <div class="partRow"><div>HEAD: <span>${cat.heads[s.headIdx].name}</span></div><button class="cyberBtn" data-slot="${idx}" data-prop="head">&gt;</button></div>
-      <div class="partRow"><div>ARM: <span>${cat.arms[s.armIdx].name}</span></div><button class="cyberBtn" data-slot="${idx}" data-prop="arm">&gt;</button></div>
-      <div class="partRow"><div>BODY: <span>${cat.torsos[s.torsoIdx].name}</span></div><button class="cyberBtn" data-slot="${idx}" data-prop="torso">&gt;</button></div>
-      <div class="partRow"><div>LEGS: <span>${cat.legs[s.legIdx].name}</span></div><button class="cyberBtn" data-slot="${idx}" data-prop="leg">&gt;</button></div>
-      <div class="partRow"><div>NEON: <span style="color:${col.hex}">${col.name}</span></div><button class="cyberBtn" data-slot="${idx}" data-prop="color">&gt;</button></div>
+      <div class="previewWin">
+        <canvas class="previewCanvas" data-slot="${idx}"></canvas>
+        <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+        <div class="winTag left">${padTag}</div>
+        ${modeName === 'OFF' ? '<div class="winOff">SLOT EMPTY<br><small>CLICK OFF TO ADD</small></div>' : `<div class="winTag right">★ ${special}</div>`}
+      </div>
+      ${row('HEAD', 'head', cat.heads[s.headIdx].name)}
+      ${row('ARM', 'arm', cat.arms[s.armIdx].name)}
+      ${row('BODY', 'torso', cat.torsos[s.torsoIdx].name)}
+      ${row('LEGS', 'leg', cat.legs[s.legIdx].name)}
+      ${row('COLOR', 'color', col.name, col.hex)}
     `;
     container.appendChild(card);
   });
 }
+
+// Draw each slot's robot inside its own card window (always lined up, any screen size)
+window.Game.drawHangarPreviews = function (time) {
+  const cat = window.Game.Catalog;
+  document.querySelectorAll('canvas.previewCanvas').forEach(cv => {
+    const idx = +cv.dataset.slot;
+    const s = window.Game.SquadSlots[idx];
+    if (!s) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(10, Math.round(cv.clientWidth * dpr)), h = Math.max(10, Math.round(cv.clientHeight * dpr));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    const pc = cv.getContext('2d');
+    pc.setTransform(1, 0, 0, 1, 0, 0);
+    pc.clearRect(0, 0, w, h);
+    const col = cat.colors[s.colorIdx];
+    const off = cat.modes[s.modeIdx] === 'OFF';
+    // holo floor grid + pedestal
+    const floorY = h * 0.84;
+    pc.strokeStyle = off ? 'rgba(120,120,120,0.25)' : col.hex + '55'; pc.lineWidth = 1 * dpr;
+    for (let k = 0; k < 4; k++) { const yy = floorY + k * h * 0.045; pc.beginPath(); pc.moveTo(w * 0.08, yy); pc.lineTo(w * 0.92, yy); pc.stroke(); }
+    for (let k = -4; k <= 4; k++) { pc.beginPath(); pc.moveTo(w / 2 + k * w * 0.05, floorY); pc.lineTo(w / 2 + k * w * 0.11, h); pc.stroke(); }
+    const g = pc.createRadialGradient(w / 2, floorY, 2, w / 2, floorY, w * 0.32);
+    g.addColorStop(0, off ? 'rgba(120,120,120,0.25)' : col.hex + '66'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    pc.fillStyle = g; pc.beginPath(); pc.ellipse(w / 2, floorY, w * 0.32, h * 0.07, 0, 0, Math.PI * 2); pc.fill();
+    if (off) return;
+    // robot (swap the global drawing context for a moment)
+    const saved = ctx;
+    ctx = pc;
+    try {
+      const scale = Math.min(h / 128, w / 120);
+      ctx.save();
+      ctx.translate(w / 2, floorY);
+      ctx.scale(scale, scale);
+      drawCyborg({
+        x: 0, y: 0, z: 0, facing: 1, vx: 0, vy: 0,
+        headId: cat.heads[s.headIdx].id, armId: cat.arms[s.armIdx].id,
+        torsoId: cat.torsos[s.torsoIdx].id, legId: cat.legs[s.legIdx].id,
+        neonColor: col.hex, accentColor: col.accent, hp: 100, maxHp: 100, attackTimer: 0
+      }, time, 1, true);
+      ctx.restore();
+    } finally { ctx = saved; }
+    // scanline sweep for a holo feel
+    const sy = (time * 0.05) % h;
+    pc.fillStyle = col.hex + '22'; pc.fillRect(0, sy, w, 2 * dpr);
+  });
+};
 
 document.addEventListener('input', (e) => {
   if (e.target.classList.contains('nameInput')) {
@@ -117,12 +176,14 @@ document.addEventListener('click', (e) => {
 
   const s = window.Game.SquadSlots[parseInt(slotAttr, 10)];
   const cat = window.Game.Catalog;
-  if (prop === 'mode') s.modeIdx = (s.modeIdx + 1) % cat.modes.length;
-  if (prop === 'head') s.headIdx = (s.headIdx + 1) % cat.heads.length;
-  if (prop === 'arm') s.armIdx = (s.armIdx + 1) % cat.arms.length;
-  if (prop === 'torso') s.torsoIdx = (s.torsoIdx + 1) % cat.torsos.length;
-  if (prop === 'leg') s.legIdx = (s.legIdx + 1) % cat.legs.length;
-  if (prop === 'color') s.colorIdx = (s.colorIdx + 1) % cat.colors.length;
+  const d = parseInt(btn.getAttribute('data-dir') || '1', 10);
+  const cyc = (v, n) => (v + d + n) % n;
+  if (prop === 'mode') s.modeIdx = cyc(s.modeIdx, cat.modes.length);
+  if (prop === 'head') s.headIdx = cyc(s.headIdx, cat.heads.length);
+  if (prop === 'arm') s.armIdx = cyc(s.armIdx, cat.arms.length);
+  if (prop === 'torso') s.torsoIdx = cyc(s.torsoIdx, cat.torsos.length);
+  if (prop === 'leg') s.legIdx = cyc(s.legIdx, cat.legs.length);
+  if (prop === 'color') s.colorIdx = cyc(s.colorIdx, cat.colors.length);
   renderHangarCards();
 });
 // Keyboard + gamepad reading, remapping and the CONTROLS menu now live in input.js
