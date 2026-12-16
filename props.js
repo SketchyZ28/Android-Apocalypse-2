@@ -17,13 +17,21 @@ window.Game.Props = (function () {
     drum:    { w: 26, h: 40, hp: 18, drops: ['energyCell'], dropChance: 0.5, color: '#00c853' },
     newsbox: { w: 24, h: 40, hp: 14, drops: ['scrapCoin'], color: '#2979ff' },
     server:  { w: 34, h: 72, hp: 40, drops: ['energyCell', 'scrapCoin'], color: '#00e5ff' },
-    toolcart:{ w: 40, h: 36, hp: 20, drops: ['random'], dropChance: 0.6, color: '#ffab00' }
+    toolcart:{ w: 40, h: 36, hp: 20, drops: ['random'], dropChance: 0.6, color: '#ffab00' },
+    cone:    { w: 20, h: 26, hp: 6,  drops: ['scrapCoin'], dropChance: 0.3, color: '#ff6d00' },
+    barrier: { w: 52, h: 30, hp: 26, drops: ['random'], dropChance: 0.5, color: '#ffd740' },
+    crtstack:{ w: 40, h: 64, hp: 34, drops: ['scrapCoin', 'energyCell'], color: '#b388ff' },
+    iceblock:{ w: 38, h: 40, hp: 24, drops: ['random'], dropChance: 0.7, color: '#80d8ff' }
   };
 
   const STAGE_SETS = [
     ['arcade', 'vending', 'crate', 'newsbox', 'crate', 'arcade', 'vending', 'crate', 'newsbox'],
     ['drum', 'crate', 'toolcart', 'drum', 'crate', 'drum', 'toolcart', 'crate', 'drum'],
-    ['server', 'crate', 'arcade', 'server', 'crate', 'server', 'arcade', 'crate', 'server']
+    ['server', 'crate', 'arcade', 'server', 'crate', 'server', 'arcade', 'crate', 'server'],
+    ['cone', 'barrier', 'cone', 'newsbox', 'barrier', 'cone', 'vending', 'cone', 'barrier'],          // neon highway
+    ['arcade', 'crtstack', 'arcade', 'arcade', 'crtstack', 'arcade', 'crate', 'crtstack', 'arcade'],   // arcade graveyard
+    ['iceblock', 'crate', 'iceblock', 'server', 'iceblock', 'drum', 'iceblock', 'crate', 'iceblock'],  // ice moon base
+    ['crate', 'drum', 'toolcart', 'crate', 'server', 'drum', 'crate', 'toolcart', 'drum']               // robot factory
   ];
 
   function blocked(x, y) {
@@ -89,7 +97,7 @@ window.Game.Props = (function () {
       shakeTimer = Math.max(shakeTimer, 8);
       spawnDebris(p);
       addSparks(p.x, p.y - TYPES[p.kind].h * 0.5, TYPES[p.kind].color, 26);
-      const label = { arcade: 'GAME OVER, CABINET!', vending: 'OUT OF ORDER!', crate: 'SMASH!', drum: 'CRUNCH!', newsbox: 'EXTRA! EXTRA!', server: 'SYSTEM CRASH!', toolcart: 'TOOLS EVERYWHERE!' }[p.kind];
+      const label = { arcade: 'GAME OVER, CABINET!', vending: 'OUT OF ORDER!', crate: 'SMASH!', drum: 'CRUNCH!', newsbox: 'EXTRA! EXTRA!', server: 'SYSTEM CRASH!', toolcart: 'TOOLS EVERYWHERE!', cone: 'BONK!', barrier: 'ROADWORK RUINED!', crtstack: 'NO SIGNAL!', iceblock: 'SHATTER!' }[p.kind];
       addPopup(p.x, p.y - TYPES[p.kind].h - 20, label, '#ffd740');
       teamScore += 50;
       if (attacker && attacker.isSquad) attacker.points = (attacker.points || 0) + 50;
@@ -232,6 +240,40 @@ window.Game.Props = (function () {
       ctx.fillStyle = '#212121'; ctx.beginPath(); ctx.arc(L + 7, -3, 4, 0, 7); ctx.arc(L + W - 7, -3, 4, 0, 7); ctx.fill();
     }
 
+    else if (p.kind === 'cone') {
+      ctx.fillStyle = white ? '#fff' : '#ff6d00';
+      ctx.beginPath(); ctx.moveTo(-3, -H); ctx.lineTo(3, -H); ctx.lineTo(9, -4); ctx.lineTo(-9, -4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.fillRect(-5, -H * 0.62, 10, 4); ctx.fillRect(-7, -H * 0.35, 14, 3);
+      ctx.fillStyle = '#212121'; ctx.fillRect(-11, -4, 22, 4);
+    } else if (p.kind === 'barrier') {
+      ctx.fillStyle = '#424242'; ctx.fillRect(L + 4, -H, 4, H); ctx.fillRect(L + W - 8, -H, 4, H);
+      ctx.save(); ctx.beginPath(); ctx.rect(L, -H, W, 12); ctx.clip();
+      ctx.fillStyle = white ? '#fff' : '#ffd740'; ctx.fillRect(L, -H, W, 12);
+      ctx.fillStyle = '#ff1744'; for (let k = -12; k < W; k += 12) { ctx.beginPath(); ctx.moveTo(L + k, -H + 12); ctx.lineTo(L + k + 6, -H); ctx.lineTo(L + k + 12, -H); ctx.lineTo(L + k + 6, -H + 12); ctx.fill(); }
+      ctx.restore();
+      ctx.fillStyle = Math.floor(time / 250 + p.seed) % 2 ? '#ff9100' : '#5d2a00';
+      ctx.beginPath(); ctx.arc(L + 6, -H - 4, 4, 0, 7); ctx.arc(L + W - 6, -H - 4, 4, 0, 7); ctx.fill();
+    } else if (p.kind === 'crtstack') {
+      for (let k = 0; k < 3; k++) {
+        const w = W - k * 6, h = 20, y = -h * (k + 1) - 2 * k, x = -w / 2 + (k === 1 ? 3 : 0);
+        ctx.fillStyle = white ? '#fff' : '#3e2f5b'; ctx.strokeStyle = '#b388ff'; ctx.lineWidth = 1.5;
+        ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h);
+        const on = Math.sin(time * 0.01 + k * 2 + p.seed) > -0.3 && dmgRatio > 0.3;
+        ctx.fillStyle = on ? (k === 1 ? '#00e676' : (Math.random() > 0.5 ? '#9e9e9e' : '#e0e0e0')) : '#12081f';
+        ctx.fillRect(x + 4, y + 3, w - 14, h - 6);
+        if (on && k === 1) { ctx.fillStyle = '#003300'; ctx.font = 'bold 6px monospace'; ctx.textAlign = 'center'; ctx.fillText('GAME OVER', x + (w - 10) / 2 + 2, y + 12); }
+        ctx.fillStyle = '#ffd740'; ctx.fillRect(x + w - 8, y + 5, 3, 3);
+      }
+    } else if (p.kind === 'iceblock') {
+      const g = ctx.createLinearGradient(L, -H, L + W, 0);
+      g.addColorStop(0, 'rgba(225,245,254,0.95)'); g.addColorStop(0.5, 'rgba(128,216,255,0.75)'); g.addColorStop(1, 'rgba(41,121,255,0.8)');
+      ctx.fillStyle = white ? '#fff' : g; ctx.strokeStyle = '#e1f5fe'; ctx.lineWidth = 2;
+      ctx.fillRect(L, -H, W, H); ctx.strokeRect(L, -H, W, H);
+      ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(L + 4, -H + 4, 5, H - 12); ctx.fillRect(L + 4, -H + 4, W - 12, 4);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-6, -H * 0.6, 12, 14); // something frozen inside
+      ctx.fillStyle = '#ff4081'; ctx.fillRect(-2, -H * 0.55, 4, 4);
+    }
+
     // cracks when damaged
     if (dmgRatio < 0.6) {
       ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1.5;
@@ -256,8 +298,17 @@ window.Game.Props = (function () {
     }
   }
 
+  function reset() { props = []; debris = []; }
+  function spawn(kind, x, y) {
+    if (!TYPES[kind]) return null;
+    const p = { kind, x, y, hp: TYPES[kind].hp, maxHp: TYPES[kind].hp, flash: 0, wobble: 0, seed: Math.floor(Math.random() * 999) };
+    props.push(p);
+    addSparks(x, y - 20, '#ffd740', 16);
+    return p;
+  }
+
   return {
-    setup, hitArc, hitPoint, collide, drawProp, drawDebris,
+    setup, hitArc, reset, spawn, hitPoint, collide, drawProp, drawDebris,
     list: () => props
   };
 })();

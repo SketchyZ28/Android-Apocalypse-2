@@ -7,6 +7,15 @@ window.Game.Music = (function () {
   let ctx = null, master = null, delaySend = null, noiseBuf = null;
   let playing = false, muted = false, timerId = null;
   let track = 0, step = 0, nextTime = 0;
+  let gongSteps = 0, gongIdx = 0;
+
+  // The original Cyber Justice drum & gong beat (by the game's creator), used as a boss-entrance stinger
+  const GONG = {
+    bpm: 142,
+    kick:  [1,0,1,1,0,1,0,1,1,1,0,1,0,1,1,0],
+    pedal: [0,1,1,0,1,0,1,1,0,1,1,0,1,1,0,1],
+    gong:  [1,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1]
+  };
 
   // Chords: [root MIDI note, 'm' minor | 'M' major]. Lead: per 16th-step chord-tone index (0..4) or -1 for rest.
   const TRACKS = [
@@ -24,6 +33,26 @@ window.Game.Music = (function () {
       bpm: 92, chords: [[52, 'm'], [48, 'M'], [55, 'M'], [50, 'M']],
       lead: [2, -1, -1, -1, 3, -1, 4, -1, -1, -1, 3, -1, 2, -1, -1, -1],
       arp: [0, 2, 3, 4, 3, 2, 1, 2], drums: 'chill', leadWave: 'triangle', cutoff: 2200
+    },
+    { // NEON HIGHWAY - fast night-drive outrun, F# minor
+      bpm: 126, chords: [[54, 'm'], [50, 'M'], [45, 'M'], [52, 'M']],
+      lead: [4, -1, 3, -1, 2, -1, 3, 4, -1, -1, 4, -1, 3, 2, 1, -1],
+      arp: [0, 1, 2, 3, 4, 3, 2, 1], drums: 'drive', leadWave: 'sawtooth', cutoff: 1800
+    },
+    { // ARCADE GRAVEYARD - spooky minor, C minor
+      bpm: 100, chords: [[48, 'm'], [44, 'M'], [41, 'm'], [43, 'M']],
+      lead: [0, -1, -1, 1, -1, -1, 0, -1, 4, -1, -1, 3, -1, 1, -1, -1],
+      arp: [0, 3, 1, 4, 0, 3, 1, 2], drums: 'heavy', leadWave: 'square', cutoff: 1300
+    },
+    { // ICE MOON BASE - glassy and slow, B minor
+      bpm: 88, chords: [[47, 'm'], [43, 'M'], [50, 'M'], [45, 'M']],
+      lead: [4, -1, -1, -1, -1, -1, 3, -1, 2, -1, -1, -1, 3, -1, -1, -1],
+      arp: [0, 2, 4, 2, 3, 2, 4, 1], drums: 'chill', leadWave: 'triangle', cutoff: 2600
+    },
+    { // ROBOT FACTORY LINE - industrial, E minor
+      bpm: 128, chords: [[52, 'm'], [48, 'M'], [50, 'M'], [47, 'M']],
+      lead: [0, 0, -1, 2, -1, 0, 3, -1, 0, 0, -1, 2, -1, 4, 3, -1],
+      arp: [0, 0, 2, 0, 3, 0, 2, 1], drums: 'heavy', leadWave: 'square', cutoff: 900
     }
   ];
 
@@ -163,12 +192,34 @@ window.Game.Music = (function () {
     }
   }
 
+  function tone(f1, f2, t, dur, type, vol) {
+    const o = ctx.createOscillator(); const g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f1, t);
+    if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function playGongStep(i, t) {
+    if (GONG.kick[i]) tone(39 * 2.2, 39, t, 0.14, 'sine', 0.9);
+    if (GONG.pedal[i]) tone(83, 83 * 0.85, t, 0.16, 'sawtooth', 0.5);
+    if (GONG.gong[i]) {
+      tone(218, 218 * 0.96, t, 0.85, 'triangle', 0.3);
+      tone(218 * 1.41, 218 * 1.38, t, 0.65, 'sine', 0.18);
+    }
+  }
+
   function scheduler() {
     if (!playing) return;
-    const sixteenth = 60 / TRACKS[track].bpm / 4;
     while (nextTime < ctx.currentTime + 0.15) {
+      if (gongSteps > 0) {
+        playGongStep(gongIdx % 16, nextTime);
+        gongIdx++; gongSteps--;
+        nextTime += 60 / GONG.bpm / 4;
+        if (gongSteps === 0) step = 0; // synthwave comes back in from the top
+        continue;
+      }
       playStep(step, nextTime);
-      nextTime += sixteenth;
+      nextTime += 60 / TRACKS[track].bpm / 4;
       step++;
     }
   }
@@ -190,8 +241,14 @@ window.Game.Music = (function () {
     if (timerId) { clearInterval(timerId); timerId = null; }
   }
 
+  // Play the gong beat for a few bars, then drop back into the synthwave
+  function gongStinger(bars = 4) {
+    if (muted || !playing) return;
+    gongSteps = bars * 16; gongIdx = 0;
+  }
+
   return {
-    start, stop,
+    start, stop, gongStinger,
     setMuted(m) { muted = m; if (m) stop(); else start(track); },
     get track() { return track; }
   };

@@ -9,7 +9,8 @@ window.Game.Items = (function () {
   const NEW_TYPES = {
     scrapCoin:  { label: '+100 SCRAP!', color: '#ffd740' },
     sodaCan:    { label: 'CYBER COLA +20HP', color: '#ff1744' },
-    energyCell: { label: 'ENERGY CELL +35% OVERDRIVE', color: '#00e5ff' }
+    energyCell: { label: 'ENERGY CELL +35% OVERDRIVE', color: '#00e5ff' },
+    jetpack: { label: 'JETPACK! HOLD JUMP TO FLY (10s)', color: '#ff9100' }
   };
   const rings = [];
   let flash = 0, lastShake = 0;
@@ -25,6 +26,7 @@ window.Game.Items = (function () {
     if (pu.id === 'scrapCoin') { teamScore += 100; p.points = (p.points || 0) + 100; }
     if (pu.id === 'sodaCan') p.hp = Math.min(p.maxHp, p.hp + 20);
     if (pu.id === 'energyCell') overdriveCharge = Math.min(100, overdriveCharge + 35);
+    if (pu.id === 'jetpack' && window.Game.Flight) window.Game.Flight.give(p, 600);
   }
 
   function star5(r1, r2) {
@@ -37,8 +39,8 @@ window.Game.Items = (function () {
     ctx.closePath();
   }
 
-  function drawPowerup(pu, time) {
-    pu.bob += 0.07;
+  function drawPowerup(pu, time, bare = false) {
+    if (!bare) pu.bob += 0.07;
     const sx = pu.x - cameraX;
     if (sx < -40 || sx > canvas.width + 40) return;
     let lift = 0;
@@ -46,11 +48,13 @@ window.Game.Items = (function () {
     const py = pu.y - 22 + Math.sin(pu.bob) * 5 - lift;
 
     // shadow + pickup beam + halo
+    if (!bare) {
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.beginPath(); ctx.ellipse(sx, pu.y, 13 - Math.sin(pu.bob) * 2, 4, 0, 0, Math.PI * 2); ctx.fill();
     const beam = ctx.createLinearGradient(0, pu.y - 70, 0, pu.y);
     beam.addColorStop(0, 'rgba(255,255,255,0)'); beam.addColorStop(1, pu.color + '55');
     ctx.fillStyle = beam; ctx.fillRect(sx - 9, pu.y - 70, 18, 70);
+    }
     const halo = ctx.createRadialGradient(sx, py, 2, sx, py, 26);
     halo.addColorStop(0, pu.color + 'aa'); halo.addColorStop(1, pu.color + '00');
     ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, py, 26, 0, Math.PI * 2); ctx.fill();
@@ -128,6 +132,16 @@ window.Game.Items = (function () {
         ctx.fillStyle = '#ffff8d'; ctx.beginPath(); ctx.moveTo(1, -8); ctx.lineTo(-4, 1); ctx.lineTo(0, 1); ctx.lineTo(-1, 8); ctx.lineTo(4, -1); ctx.lineTo(0, -1); ctx.closePath(); ctx.fill();
         break;
       }
+      case 'jetpack': {
+        ctx.rotate(Math.sin(time * 0.004 + pu.bob) * 0.15);
+        ctx.fillStyle = '#546e7a'; ctx.strokeStyle = '#ff9100'; ctx.lineWidth = 2;
+        ctx.fillRect(-10, -12, 9, 22); ctx.strokeRect(-10, -12, 9, 22); ctx.fillRect(1, -12, 9, 22); ctx.strokeRect(1, -12, 9, 22);
+        ctx.fillStyle = '#ff9100'; ctx.fillRect(-10, -6, 20, 4);
+        const fl = 6 + Math.random() * 6;
+        ctx.fillStyle = '#ffd740'; ctx.beginPath(); ctx.moveTo(-8, 10); ctx.lineTo(-3, 10); ctx.lineTo(-5.5, 10 + fl); ctx.fill();
+        ctx.beginPath(); ctx.moveTo(3, 10); ctx.lineTo(8, 10); ctx.lineTo(5.5, 10 + fl); ctx.fill();
+        break;
+      }
       default: {
         ctx.fillStyle = pu.color; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
         ctx.fillRect(-11, -11, 22, 22); ctx.strokeRect(-11, -11, 22, 22);
@@ -142,37 +156,77 @@ window.Game.Items = (function () {
     }
   }
 
-  function drawDroppedArm(da, time) {
-    da.bob += 0.08;
-    const sx = da.x - cameraX;
+  // Severed arms and legs lying on the floor (2.3 droppedLimbs: {kind, partId, x, y, bob})
+  function drawDroppedLimb(dl, time) {
+    dl.bob += 0.08;
+    const sx = dl.x - cameraX;
     if (sx < -60 || sx > canvas.width + 60) return;
-    const py = da.y - 14 + Math.sin(da.bob) * 4;
+    const isLeg = dl.kind === 'leg';
+    const glow = isLeg ? '0,230,118' : '0,229,255';
+    const py = dl.y - 10 + Math.sin(dl.bob) * 3;
     ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.beginPath(); ctx.ellipse(sx, da.y, 16, 4, 0, 0, Math.PI * 2); ctx.fill();
-    const halo = ctx.createRadialGradient(sx, py, 2, sx, py, 28);
-    halo.addColorStop(0, 'rgba(0,229,255,0.45)'); halo.addColorStop(1, 'rgba(0,229,255,0)');
-    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, py, 28, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(sx - 4, py - 6);
-    ctx.rotate(Math.sin(da.bob * 0.6) * 0.5 - 0.4);
+    ctx.beginPath(); ctx.ellipse(sx, dl.y, isLeg ? 24 : 16, 4, 0, 0, Math.PI * 2); ctx.fill();
+    const halo = ctx.createRadialGradient(sx, py, 2, sx, py, 32);
+    halo.addColorStop(0, `rgba(${glow},0.4)`); halo.addColorStop(1, `rgba(${glow},0)`);
+    ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(sx, py, 32, 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.translate(sx, py);
+    window.__metal = { light: '#c3ccd8', base: '#6f7a8a', dark: '#262b35' }; window.__clampBolts = 0;
     try {
-      drawLimb(0, 0, -1.2, -0.2, 0, 14, 13, 9.5, '#2a2050', '#00e5ff', false, da.armId, time);
+      if (isLeg) {
+        ctx.rotate(-Math.PI / 2);
+        const twitch = Math.floor(time / 700 + dl.x) % 4 === 0 ? Math.sin(time * 0.05) * 0.3 : 0;
+        drawLimb(-4, -2, 0.15 + twitch, 0.3, 0, 16, 16, 10.5, '#2a2050', '#00e676', true, null, time, dl.partId);
+        drawLimb(5, -2, -0.1, 0.5 - twitch, 0, 16, 16, 10.5, '#2a2050', '#00e676', true, null, time, dl.partId);
+        // hip coupling plate with the mounting flange - bolt it back on!
+        ctx.fillStyle = '#3b4450'; ctx.fillRect(-9, -8, 19, 7); ctx.strokeStyle = 'rgba(8,6,12,0.9)'; ctx.lineWidth = 1; ctx.strokeRect(-9, -8, 19, 7);
+        ctx.save(); ctx.translate(0.5, -8); socketFlange(5, window.__metal || {}, Math.floor(time / 150) % 7); ctx.restore();
+      } else {
+        ctx.rotate(Math.sin(dl.bob * 0.6) * 0.5 - 1.6);
+        drawLimb(0, -6, 0, -0.2, 0, 14, 13, 9.5, '#2a2050', '#00e5ff', false, dl.partId, time);
+        // connector plug pins sticking out of the shoulder end
+        ctx.fillStyle = '#cfd8dc'; [-3, 0, 3].forEach(px => ctx.fillRect(px - 0.7, -13, 1.4, 4));
+      }
     } catch (e) {
-      ctx.fillStyle = '#19132e'; ctx.fillRect(-14, -6, 28, 12);
+      ctx.fillStyle = '#19132e'; ctx.fillRect(-16, -6, 32, 12);
     }
     ctx.restore();
     // torn wires
     ctx.strokeStyle = Math.floor(time / 100) % 2 ? '#ffd740' : '#ff4081'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(sx - 6, py - 4); ctx.lineTo(sx - 12, py - 10); ctx.moveTo(sx - 4, py - 2); ctx.lineTo(sx - 13, py - 1); ctx.stroke();
-    ctx.fillStyle = '#ffd740'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
-    ctx.fillText(da.armId.toUpperCase(), sx, py - 32);
+    const wx = isLeg ? sx - 20 : sx - 8;
+    ctx.beginPath(); ctx.moveTo(wx, py - 2); ctx.lineTo(wx - 6, py - 8); ctx.moveTo(wx + 2, py); ctx.lineTo(wx - 7, py + 1); ctx.stroke();
+    ctx.fillStyle = isLeg ? '#00e676' : '#ffd740'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center';
+    ctx.fillText(`${String(dl.partId).toUpperCase()} ${isLeg ? 'LEGS' : 'ARM'}`, sx, py - 30);
+  }
+
+  // Draw an item sprite at a screen position (used for held / thrown items)
+  function drawItemSprite(data, sx, sy, time, rot = 0) {
+    if (!data || data.kind === 'barrel') {
+      ctx.save(); ctx.translate(sx, sy); ctx.rotate(rot);
+      drawTNT({ x: cameraX, y: 20 }, time, true);
+      ctx.restore();
+      return;
+    }
+    const fake = { ...data, x: sx + cameraX, y: sy + 22, bob: data.bob || 0, pop: 0 };
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(rot); ctx.translate(-sx, -sy);
+    drawPowerup(fake, time, true);
+    ctx.restore();
+  }
+
+  function drawHeldItem(p, time) {
+    if (!p.carryingItem || p.hp <= 0) return;
+    const sx = p.x - cameraX, sy = p.y - (p.z || 0) - 108;
+    const it = p.carryingItem;
+    drawItemSprite(it.kind === 'barrel' ? null : it.data, sx, sy, time, Math.sin(time * 0.006) * 0.1);
   }
 
   // TNT bundle: dynamite sticks with sparking fuse
-  function drawTNT(b, time) {
+  function drawTNT(b, time, noShadow = false) {
     const sx = b.x - cameraX;
     if (sx < -40 || sx > canvas.width + 40) return;
+    if (!noShadow) {
     ctx.fillStyle = 'rgba(0,0,0,0.5)';
     ctx.beginPath(); ctx.ellipse(sx, b.y, 22, 6, 0, 0, Math.PI * 2); ctx.fill();
+    }
     // wooden pallet
     ctx.fillStyle = '#5d4037'; ctx.fillRect(sx - 20, b.y - 6, 40, 6);
     ctx.fillStyle = '#3e2723'; ctx.fillRect(sx - 18, b.y - 2, 6, 2); ctx.fillRect(sx - 3, b.y - 2, 6, 2); ctx.fillRect(sx + 12, b.y - 2, 6, 2);
@@ -193,8 +247,96 @@ window.Game.Items = (function () {
     }
   }
 
+  // one flickering flame tongue pointing along +x
+  function tongue(len, wid, col, alpha) {
+    ctx.globalAlpha = alpha; ctx.fillStyle = col;
+    ctx.beginPath(); ctx.moveTo(-len * 0.35, 0);
+    ctx.bezierCurveTo(-len * 0.2, -wid, len * 0.5, -wid * 0.9, len, (Math.random() - 0.5) * wid * 0.5);
+    ctx.bezierCurveTo(len * 0.5, wid * 0.9, -len * 0.2, wid, -len * 0.35, 0);
+    ctx.fill();
+  }
+  function fireBall(r, t, dirAng) {
+    ctx.save(); ctx.rotate(dirAng);
+    ctx.globalCompositeOperation = 'lighter';
+    const fade = Math.max(0, 1 - t * t);          // stays bright, then dies off fast
+    const layers = [[2.1, 1.0, '#ff1744', 0.55], [1.8, 0.8, '#ff6d00', 0.7], [1.4, 0.55, '#ffc400', 0.8]];
+    layers.forEach(([L, W, col, a]) => {
+      for (let j = 0; j < 3; j++) {           // ragged: several jittering tongues per layer, new shape every frame
+        ctx.save(); ctx.rotate((Math.random() - 0.5) * 0.7); ctx.translate((Math.random() - 0.5) * r * 0.3, (Math.random() - 0.5) * r * 0.4);
+        tongue(r * L * (0.6 + Math.random() * 0.55), r * W * (0.45 + Math.random() * 0.5), col, a * fade);
+        ctx.restore();
+      }
+    });
+    if (t < 0.65) tongue(r * 1.0, r * 0.3, '#fffde7', 0.9 * (1 - t / 0.65));
+    ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+
+  // realistic flamethrower jet
+  function drawFlame(pr) {
+    const age = 24 - pr.life, t = age / 24;
+    const r = 8 + age * 0.8;
+    const ang = Math.atan2((pr.vy || 0) * 0.6 - age * 0.06, pr.vx || 1); // flames curl upward as they slow
+    // glow on the floor under the stream
+    if (pr.owner) {
+      const gy = pr.owner.y - pr.y;
+      const fg = ctx.createRadialGradient(0, gy, 1, 0, gy, 34);
+      fg.addColorStop(0, `rgba(255,145,0,${0.22 * (1 - t)})`); fg.addColorStop(1, 'rgba(255,145,0,0)');
+      ctx.fillStyle = fg; ctx.beginPath(); ctx.ellipse(0, gy, 34, 9, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // smoke at the tail of the stream
+    if (t > 0.55) {
+      ctx.fillStyle = `rgba(70,62,66,${0.35 * (1 - (t - 0.55) / 0.45)})`;
+      ctx.beginPath(); ctx.arc(-r * 0.2, -age * 0.9, r * 0.9, 0, Math.PI * 2); ctx.fill();
+    }
+    fireBall(r, t, ang);
+    if (Math.random() < 0.25) addSparks(pr.x + (Math.random() - 0.5) * r, pr.y - r * 0.5, Math.random() < 0.5 ? '#ffd740' : '#ff6d00', 1);
+    // muzzle flash on fresh puffs
+    if (age < 2) {
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      const mg = ctx.createRadialGradient(0, 0, 1, 0, 0, 16); mg.addColorStop(0, 'rgba(255,253,231,0.9)'); mg.addColorStop(1, 'rgba(255,145,0,0)');
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+  }
+
+  // robots that got torched: flames lick off their body for a moment
+  function drawBurning(time) {
+    squad.concat(enemies).forEach(f => {
+      if (!f || !(f.burnT > 0) || f.hp <= 0) return;
+      f.burnT--;
+      const sx = f.x - cameraX, base = f.y - (f.z || 0);
+      ctx.save();
+      for (let k = 0; k < 3; k++) {
+        const ox = Math.sin(time * 0.01 + k * 2.1) * 9 + (k - 1) * 6, oy = -18 - k * 16 + Math.sin(time * 0.02 + k) * 3;
+        ctx.save(); ctx.translate(sx + ox, base + oy);
+        fireBall(5 + Math.random() * 2, 0.2 + (45 - f.burnT) / 120, -Math.PI / 2);
+        ctx.restore();
+      }
+      ctx.restore();
+      if (f.burnT % 4 === 0) {
+        ctx.fillStyle = 'rgba(70,62,66,0.3)';
+        ctx.beginPath(); ctx.arc(sx + Math.sin(time * 0.005) * 6, base - 80 - (time * 0.05 % 20), 6, 0, Math.PI * 2); ctx.fill();
+      }
+      if (Math.random() < 0.2) addSparks(f.x + (Math.random() - 0.5) * 16, base - 30 - Math.random() * 40, '#ffd740', 1);
+    });
+  }
+
+  // (old puff kept for reference)
+  function drawFlameOld(pr) {
+    const age = 24 - pr.life;
+    const r = 8 + age * 0.6;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const g = ctx.createRadialGradient(0, 0, 1, 0, 0, r);
+    g.addColorStop(0, pr.life > 14 ? 'rgba(255,255,200,0.95)' : 'rgba(255,200,80,0.8)');
+    g.addColorStop(0.45, 'rgba(255,109,0,0.7)');
+    g.addColorStop(1, 'rgba(255,23,68,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+    if (pr.life < 10) { ctx.fillStyle = 'rgba(60,40,50,0.25)'; ctx.beginPath(); ctx.arc(0, -age * 0.4, r * 0.6, 0, Math.PI * 2); ctx.fill(); }
+  }
+
   // glowing streak sparks (replaces the 3x3 squares)
   function drawSparks() {
+    drawBurning(performance.now());
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -231,7 +373,7 @@ window.Game.Items = (function () {
     }
   }
 
-  return { spawn, apply, drawPowerup, drawDroppedArm, drawTNT, drawSparks, drawScreenFx, rings, NEW_TYPES };
+  return { fireBall, spawn, apply, drawPowerup, drawDroppedLimb, drawHeldItem, drawItemSprite, drawFlame, drawTNT, drawSparks, drawScreenFx, rings, NEW_TYPES };
 })();
 
 // Wrap addSparks so big bursts also throw a shockwave ring

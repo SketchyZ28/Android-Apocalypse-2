@@ -22,7 +22,7 @@ window.Game.Scenery = (function () {
   const wrap = (x, factor, period, margin = 200) => ((x - cameraX * factor) % period + period) % period - margin;
 
   function currentStage() {
-    return window.Game.mode === 'practice' ? 2 : (Math.max(1, wave) - 1) % 3;
+    return window.Game.currentStageIdx ? window.Game.currentStageIdx() : 0;
   }
 
   // ---------- pre-generated layouts (stable every frame) ----------
@@ -538,12 +538,16 @@ window.Game.Scenery = (function () {
 
   const STAGE_NAMES = ['NEON CITY', 'SCRAPYARD FOUNDRY', 'ORBITAL STATION'];
 
+  // stage painters: index -> { bg, fg }. levels.js registers stages 3+.
+  const STAGES = [{ bg: cityBg, fg: cityFg }, { bg: yardBg, fg: yardFg }, { bg: spaceBg, fg: spaceFg }];
+
   return {
-    HORIZON, currentStage, STAGE_NAMES,
-    drawBackground(t) { const s = currentStage(); (s === 0 ? cityBg : s === 1 ? yardBg : spaceBg)(t); },
+    HORIZON, currentStage, STAGE_NAMES, seeded, wrap,
+    register(idx, bg, fg) { STAGES[idx] = { bg, fg }; },
+    drawBackground(t) { const st = STAGES[currentStage()] || STAGES[0]; st.bg(t); },
     drawForeground(t) {
       if (window.Game.mode === 'hangar') return;
-      const s = currentStage(); (s === 0 ? cityFg : s === 1 ? yardFg : spaceFg)(t);
+      const st = STAGES[currentStage()] || STAGES[0]; if (st.fg) st.fg(t);
     }
   };
 })();
