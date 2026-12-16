@@ -24,7 +24,7 @@ window.Game.Battle = (function () {
 
   // ---------- setup config (persists between matches) ----------
   const setup = {
-    rule: 'stock', stocks: 3, minutes: 3, teams: false, hazards: true, arena: 0, items: true,
+    rule: 'stock', stocks: 3, minutes: 3, teams: false, hazards: true, arena: 0, items: true, events: 1,
     slots: [ { team: 0, level: 1 }, { team: 1, level: 1 }, { team: 0, level: 1 }, { team: 1, level: 1 } ],
     bots: [] // { level, team, parts:{headId,armId,torsoId,legId}, colorIdx }
   };
@@ -82,7 +82,7 @@ window.Game.Battle = (function () {
 
   function start() {
     const cat = window.Game.Catalog;
-    const cfg = JSON.parse(JSON.stringify({ rule: setup.rule, stocks: setup.stocks, minutes: setup.minutes, teams: setup.teams, hazards: setup.hazards, arena: setup.arena, items: setup.items }));
+    const cfg = JSON.parse(JSON.stringify({ rule: setup.rule, stocks: setup.stocks, minutes: setup.minutes, teams: setup.teams, hazards: setup.hazards, arena: setup.arena, items: setup.items, events: setup.events || 0 }));
     st.cfg = cfg;
     st.arena = ARENAS[cfg.arena] || ARENAS[0];
     st.frame = 0; st.countdown = 200; st.timer = cfg.minutes * 60 * 60; st.over = false; st.overT = 0; st.itemTimer = 480; st.outCount = 0; st.results = null;
@@ -634,6 +634,7 @@ window.Game.Battle = (function () {
         <button class="cyberBtn" data-teams="1">${setup.teams ? 'TEAMS' : 'FREE-FOR-ALL'} ▸</button>
         <button class="cyberBtn" data-hz="1">HAZARDS: ${setup.hazards ? 'ON' : 'OFF'} ▸</button>
         <button class="cyberBtn" data-items="1">ITEMS: ${setup.items ? 'ON' : 'OFF'} ▸</button>
+        <button class="cyberBtn" data-events="1" title="Random missile strikes, orbital lasers, shock floors and meteor showers">FIELD EVENTS: ${['OFF', 'SOME', 'LOTS', 'MAYHEM'][setup.events || 0]} ▸</button>
       </div>
       <div class="arenas">${A.map((a, i) => `<button class="arena ${i === setup.arena ? 'on' : ''}" data-arena="${i}"><b>${a.name}</b><span>${a.desc}</span></button>`).join('')}
         <button class="arena" data-arena="rand"><b>? RANDOM ?</b><span>Surprise me</span></button></div>
@@ -657,6 +658,7 @@ window.Game.Battle = (function () {
     else if (d.teams) setup.teams = !setup.teams;
     else if (d.hz) setup.hazards = !setup.hazards;
     else if (d.items) setup.items = !setup.items;
+    else if (d.events) setup.events = ((setup.events || 0) + 1) % 4;
     else if (d.arena) setup.arena = d.arena === 'rand' ? Math.floor(Math.random() * ARENAS.length) : +d.arena;
     else if (d.slotmode !== undefined) { const s = window.Game.SquadSlots[+d.slotmode]; s.modeIdx = (s.modeIdx + 1) % cat.modes.length; if (typeof renderHangarCards === 'function') renderHangarCards(); }
     else if (d.slotlvl !== undefined) setup.slots[+d.slotlvl].level = (setup.slots[+d.slotlvl].level + 1) % 3;

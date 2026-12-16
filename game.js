@@ -19,7 +19,7 @@ let zoneLockX = 960;
 let missileTimer = 420;
 
 // ===== STAGES =====
-const STAGE_NAMES = ['NEON CITY', 'SCRAPYARD FOUNDRY', 'ORBITAL STATION', 'NEON HIGHWAY', 'ARCADE GRAVEYARD', 'ICE MOON BASE', 'ROBOT FACTORY LINE'];
+const STAGE_NAMES = ['NEON CITY', 'SCRAPYARD FOUNDRY', 'ORBITAL STATION', 'NEON HIGHWAY', 'ARCADE GRAVEYARD', 'ICE MOON BASE', 'ROBOT FACTORY LINE', 'CORTEX CORE'];
 const STAGE_COUNT = STAGE_NAMES.length;
 function currentStageIdx() {
   if (window.Game.Flight && window.Game.Flight.active) return 99;
@@ -179,7 +179,7 @@ function spawnZoneEnemies(zIdx) {
     return;
   }
 
-  const count = Math.min(2 + Math.floor(wave * 0.6) + Math.floor(squad.length * 0.4), 5);
+  const count = Math.max(1, Math.round(Math.min(2 + Math.floor(wave * 0.6) + Math.floor(squad.length * 0.4), 5) * (window.Game.Settings ? window.Game.Settings.get().enemyCount : 1)));
   const armPool = new Array('saw', 'flamethrower', 'laserBlaster', 'starRod', 'diamondSword', 'balloonGun');
   const headPool = new Array('visor', 'voxel', 'kirby', 'bluey');
   const legPool = new Array('cyber', 'mechWalkers', 'heavyTreads', 'zoomies', 'rollerSkates', 'iceSkates');
@@ -377,7 +377,8 @@ function updateSquad() {
       }
     } else {
       if (inp.overdrive && window.Game.mode !== 'battle') triggerSquadOverdrive(p);
-      if (inp.special && window.Game.Specials) window.Game.Specials.trigger(p);
+      const easySp = window.Game.Settings && window.Game.Settings.get().easySpecial && ((inp.attack && inp.jumpHeld) || (inp.jump && inp.attackHeld));
+      if ((inp.special || easySp) && window.Game.Specials) window.Game.Specials.trigger(p);
       if (p.magnetLock > 0) { p.magnetLock--; if (inp.jump) p.magnetLock -= 22; return; }
 
       let ix = inp.mx; let iy = inp.my;
@@ -502,6 +503,7 @@ function updateEnemiesAndScroll() {
     if (e.attackCooldown > 0) e.attackCooldown--;
     if (e.hitFlash > 0) e.hitFlash--;
     if (e.knockdownTimer > 0) e.knockdownTimer--;
+    if (e.invulnTimer > 0 && !e.cortexDying) e.invulnTimer--;   // enemies that fire specials were staying invincible forever
 
     if (squad.some(p => p.carrying === e)) return;
     if (e.isDrone && window.Game.Flight) { window.Game.Flight.updateDrone(e); return; }
@@ -596,7 +598,7 @@ function updateEnemiesAndScroll() {
     e.facing = dx >= 0 ? 1 : -1;
     const isRanged = e.armId === 'laserBlaster' || e.armId === 'starRod' || e.armId === 'balloonGun' || e.armId === 'flamethrower';
     const stopDist = isRanged ? 210 : (e.isBoss ? 88 : 60);
-    const spd = isLegless ? 1.05 : (e.isBoss ? 1.65 : 2.0);
+    const spd = (isLegless ? 1.05 : (e.isBoss ? 1.65 : 2.0)) * (window.Game.Settings ? window.Game.Settings.get().enemySpeed : 1);
 
     // Agile enemies can leap onto player heads!
     if (!isLegless && !e.isBoss && e.z === 0 && (e.legId === 'zoomies' || e.legId === 'mechWalkers') && Math.abs(dx) < 120 && Math.abs(dy) < 22 && Math.random() < 0.015) {
@@ -610,7 +612,7 @@ function updateEnemiesAndScroll() {
       e.y = Math.max(245, Math.min(495, e.y + e.vy));
     } else {
       e.vx = 0; e.vy = 0;
-      if (e.attackCooldown <= 0 && Math.random() < (e.isBoss ? 0.065 : 0.04)) triggerAttack(e);
+      if (e.attackCooldown <= 0 && Math.random() < (e.isBoss ? 0.065 : 0.04) * (window.Game.Settings ? window.Game.Settings.get().aggro : 1)) triggerAttack(e);
     }
   });
 

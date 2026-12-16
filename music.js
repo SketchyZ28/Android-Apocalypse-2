@@ -63,13 +63,28 @@ window.Game.Music = (function () {
       bpm: 132, chords: [[57, 'M'], [52, 'M'], [54, 'm'], [50, 'M']],
       lead: [0, 2, 4, -1, 3, -1, 2, -1, 4, -1, 3, 2, 3, -1, -1, -1],
       arp: [0, 1, 2, 4, 2, 1, 3, 4], drums: 'drive', leadWave: 'triangle', cutoff: 2400
+    },
+    { // THE CORTEX - menacing, D minor
+      bpm: 118, chords: [[50, 'm'], [46, 'M'], [48, 'M'], [45, 'M']],
+      lead: [4, -1, 3, -1, 2, -1, 1, 2, 0, -1, -1, 1, 2, -1, 4, -1],
+      arp: [0, 2, 0, 3, 0, 2, 4, 2], drums: 'heavy', leadWave: 'sawtooth', cutoff: 1100
     }
   ];
-  const NAMES = ['NEON NIGHTS', 'RUST & EMBERS', 'ORBIT OF STEEL', 'MIDNIGHT HIGHWAY', 'GAME OVER FOREVER', 'AURORA DRIFT', 'ASSEMBLY LINE', 'CYBER JUSTICE (TITLE)', 'SKY RUN'];
+  const NAMES = ['NEON NIGHTS', 'RUST & EMBERS', 'ORBIT OF STEEL', 'MIDNIGHT HIGHWAY', 'GAME OVER FOREVER', 'AURORA DRIFT', 'ASSEMBLY LINE', 'CYBER JUSTICE (TITLE)', 'SKY RUN', 'BRAIN DRAIN (THE CORTEX)'];
 
   // ---- mood engine: tempo + layers follow the action ----
   let mood = 'normal', moodCheck = 0, tempoMult = 1;
   const MOOD_TEMPO = { calm: 0.93, normal: 1, boss: 1.08, overdrive: 1.16 };
+  let keyShift = 0;
+  const S = () => window.Game.Settings ? window.Game.Settings.get() : null;
+  const pace = () => { const s = S(); return s && (window.Game.mode === 'arena' || window.Game.mode === 'battle') ? s.pace : 1; };
+  const levelVariety = () => { const s = S(); return !s || s.musicVariety; };
+  // each zone of a level pushes a little faster, and the last zone jumps up a key
+  function zoneTempo() {
+    if (!levelVariety() || window.Game.mode !== 'arena' || typeof zoneIndex !== 'number') { keyShift = 0; return 1; }
+    keyShift = zoneIndex >= 2 ? 2 : 0;
+    return 1 + zoneIndex * 0.035;
+  }
   function readMood() {
     if (window.Game.mode === 'hangar' || window.Game.mode === 'practice') return 'calm';
     try { return (window.Game.getMusicIntensity && window.Game.getMusicIntensity()) || 'normal'; } catch (e) { return 'normal'; }
@@ -154,8 +169,11 @@ window.Game.Music = (function () {
     const sixteenth = 60 / tr.bpm / 4;
     const bar = Math.floor(s / 16) % 32;
     const pos = s % 16;
-    const [root, q] = tr.chords[bar % tr.chords.length];
+    const [root0, q] = tr.chords[bar % tr.chords.length];
+    const root = root0 + keyShift;                  // final zone of a level: key change up!
     const tones = chordTones(root, q);
+    const breakdown = levelVariety() && mood === 'normal' && bar % 32 >= 24 && bar % 32 < 27;  // half-time breather
+    if (levelVariety() && bar % 8 === 7 && pos >= 12 && mood !== 'calm') snare(t + (pos % 2) * sixteenth * 0.5); // drum fill into the next section
     let section = Math.floor(bar / 8) % 4; // 0 intro, 1 groove, 2 lead, 3 lead + full
     if (mood === 'overdrive') section = 3;                   // everything playing
     else if (mood === 'boss' && section < 2) section = 2;    // lead melody kicks in
@@ -198,6 +216,7 @@ window.Game.Music = (function () {
 
     // Drums
     if (bar < 2 && section === 0 && Math.floor(s / 16) < 2) return; // gentle intro
+    if (breakdown) { if (pos === 0) kick(t); if (pos === 8) snare(t); if (pos % 4 === 2) hat(t, true); return; }
     const d = mood === 'boss' || mood === 'overdrive' ? (tr.drums === 'chill' ? 'drive' : 'heavy') : tr.drums;
     if (mood === 'calm' && !(pos % 8 === 0 || pos === 12)) { if (pos % 4 === 2) hat(t, false); return; }  // calm: just a soft pulse
     if (mood === 'overdrive' && pos % 2 === 1) hat(t, false);                                            // overdrive: driving 16th hats
@@ -243,7 +262,7 @@ window.Game.Music = (function () {
         continue;
       }
       if (++moodCheck % 16 === 0) mood = readMood();
-      tempoMult += ((MOOD_TEMPO[mood] || 1) - tempoMult) * 0.06;   // glide to the new tempo
+      tempoMult += ((MOOD_TEMPO[mood] || 1) * pace() * zoneTempo() - tempoMult) * 0.06;   // glide to the new tempo
       playStep(step, nextTime);
       nextTime += 60 / (TRACKS[track].bpm * tempoMult) / 4;
       step++;

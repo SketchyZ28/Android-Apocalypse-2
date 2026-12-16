@@ -47,6 +47,7 @@ window.Game.Records = (function () {
     const mvp = sorted[0];
     const run = {
       name: '???', score: teamScore, wave, date: today(), ts: Date.now(),
+      diff: window.Game.Settings ? window.Game.Settings.get().preset : 'NORMAL',
       mvp: mvp ? { name: mvp.label, parts: partsOf(mvp), color: mvp.neonColor, points: mvp.points || 0, kills: mvp.kills || 0 } : null,
       squad: squad.map(p => ({ name: p.label, cpu: !!p.isCpu, points: p.points || 0, kills: p.kills || 0, parts: partsOf(p), color: p.neonColor }))
     };
@@ -227,7 +228,7 @@ window.Game.Records = (function () {
     box.className = 'scorePanel';
     box.removeAttribute('style');
     const runs = db.runs.slice(0, 10);
-    const rows = runs.length ? runs.map((r, i) => `<tr class="${i >= 5 ? 'hideShort' : ''}"><td>${i + 1}.</td><td>${r.name}</td><td class="num">${r.score}</td><td class="dim">LVL ${r.wave}</td><td class="dim">${r.date || ''}</td></tr>`).join('')
+    const rows = runs.length ? runs.map((r, i) => `<tr class="${i >= 5 ? 'hideShort' : ''}"><td>${i + 1}.</td><td>${r.name}</td><td class="num">${r.score}</td><td class="dim">LVL ${r.wave}${r.diff && r.diff !== 'NORMAL' ? ' · ' + r.diff : ''}</td><td class="dim">${r.date || ''}</td></tr>`).join('')
       : '<tr><td class="dim">No scores yet — deploy and set the first one!</td></tr>';
     const top = runs.find(r => r.mvp);
     const B = battleRecords();
@@ -269,7 +270,7 @@ window.Game.Records = (function () {
     let body = '';
     if (tab === 'arcade') {
       body = db.runs.length ? `<table><tr><th>#</th><th>NAME</th><th>SCORE</th><th>LEVEL</th><th>MVP ROBOT</th><th>SQUAD (POINTS / ENEMIES SCRAPPED)</th><th>DATE</th></tr>` +
-        db.runs.map((r, i) => `<tr><td class="big">${i + 1}</td><td class="big">${r.name}</td><td class="big">${r.score}</td><td>${r.wave}</td>
+        db.runs.map((r, i) => `<tr><td class="big">${i + 1}</td><td class="big">${r.name}</td><td class="big">${r.score}</td><td>${r.wave}${r.diff ? '<br><span style="font-size:9px;color:#9b8fc4">' + r.diff + '</span>' : ''}</td>
           <td>${r.mvp ? `<div style="display:flex;align-items:center;gap:6px">${snapCanvas(r.mvp.parts, r.mvp.color)}<div><b style="color:${r.mvp.color}">${r.mvp.name}</b><br><span style="color:#9b8fc4;font-size:10px">${catName('arms', r.mvp.parts.armId)} · ${catName('legs', r.mvp.parts.legId)}</span></div></div>` : '-'}</td>
           <td style="font-size:11px">${(r.squad || []).map(s => `<span style="color:${s.color}">${s.name}${s.cpu ? '(CPU)' : ''}</span> ${s.points}/${s.kills}`).join(' &nbsp; ')}</td><td>${r.date}</td></tr>`).join('') + '</table>'
         : '<div style="text-align:center;color:#9b8fc4;padding:30px">No campaign runs yet. Hit DEPLOY SQUAD and get on the board!</div>';

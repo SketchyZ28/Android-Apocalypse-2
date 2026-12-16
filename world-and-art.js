@@ -565,7 +565,9 @@ function drawCyborg(c, time, scale = 1, isPreview = false) {
   ctx.fillStyle = M.flat || '#9aa4b0'; ctx.fillRect(-3, -41, 1.5, 6); ctx.fillRect(1.5, -41, 1.5, 6);
 
   const HEADM = c.torsoId === 'synth' || !PALETTES[c.torsoId] ? M : (isFlashing ? M : { light: '#c3ccd8', base: '#6f7a8a', dark: '#262b35' });
-  if (c.headId === 'voxel') {
+  if (c.headId === 'cortex' && window.Game.Cortex) {
+    window.Game.Cortex.drawBrainHead(c, time);
+  } else if (c.headId === 'voxel') {
     // steel cube head with a crystal visor
     metalPoly([[-11, -38], [-11, -58], [11, -58], [11, -38]], HEADM);
     seam(-11, -48, -4, -48);
